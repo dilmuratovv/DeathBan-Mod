@@ -1,0 +1,25 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="MIT"
+
+[[mods]]
+modId="deathban"
+version="1.0.0"
+displayName="DeathBan"
+description='''
+Server-side progressive death ban mod: 5 minutes on first death, +5 minutes for each subsequent death.
+'''
+
+[[dependencies.deathban]]
+modId="neoforge"
+type="required"
+versionRange="[21.1,)"
+ordering="NONE"
+side="SERVER"
+
+[[dependencies.deathban]]
+modId="minecraft"
+type="required"
+versionRange="[1.21.1,1.22)"
+ordering="NONE"
+side="SERVER"
