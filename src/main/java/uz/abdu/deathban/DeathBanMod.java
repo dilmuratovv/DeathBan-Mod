@@ -5,8 +5,10 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.GameType;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -43,8 +45,10 @@ public class DeathBanMod {
         DeathBanData.PlayerRecord record = data.recordDeath(player.getUUID(), BASE_BAN_MINUTES * MILLIS_PER_MINUTE);
         long banMinutes = BASE_BAN_MINUTES * record.deaths;
 
-        // Disconnect after death processing completes so items drop and death message broadcasts normally.
+        // Disconnect after death processing completes so items drop and death message broadcasts normally,
+        // then move the player to initial world spawn so they do not revive in lava or the void.
         server.execute(() -> {
+            resetToWorldSpawn(server, player);
             if (!player.hasDisconnected()) {
                 player.connection.disconnect(Component.literal(
                         "§cSiz o'ldingiz! (#" + record.deaths + ")\n" +
@@ -82,7 +86,19 @@ public class DeathBanMod {
             if (player.gameMode.getGameModeForPlayer() == GameType.SPECTATOR) {
                 player.setGameMode(GameType.SURVIVAL);
             }
+            resetToWorldSpawn(server, player);
         }
+    }
+
+    private static void resetToWorldSpawn(MinecraftServer server, ServerPlayer player) {
+        ServerLevel overworld = server.overworld();
+        BlockPos spawn = overworld.getSharedSpawnPos();
+        player.setHealth(player.getMaxHealth());
+        player.getFoodData().setFoodLevel(20);
+        player.clearFire();
+        player.fallDistance = 0.0F;
+        player.removeAllEffects();
+        player.teleportTo(overworld, spawn.getX() + 0.5, spawn.getY() + 1.0, spawn.getZ() + 0.5, 0.0F, 0.0F);
     }
 
     @SubscribeEvent
