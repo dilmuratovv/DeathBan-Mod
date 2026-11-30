@@ -8,7 +8,6 @@ import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.GameType;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.Mod;
@@ -44,15 +43,11 @@ public class DeathBanMod {
         DeathBanData.PlayerRecord record = data.recordDeath(player.getUUID(), BASE_BAN_MINUTES * MILLIS_PER_MINUTE);
         long banMinutes = BASE_BAN_MINUTES * record.deaths;
 
-        // Disconnect after death processing completes so items drop and death message broadcasts normally,
-        // then perform a normal vanilla respawn (bed / respawn anchor / world spawn) before disconnecting.
+        // Disconnect after death processing completes so items drop and death message broadcasts normally.
+        // Respawn happens upon re-login after authentication so broken beds during the ban are respected.
         server.execute(() -> {
-            ServerPlayer target = player;
             if (!player.hasDisconnected()) {
-                target = server.getPlayerList().respawn(player, false, Entity.RemovalReason.CHANGED_DIMENSION);
-            }
-            if (!target.hasDisconnected()) {
-                target.connection.disconnect(Component.literal(
+                player.connection.disconnect(Component.literal(
                         "§cSiz o'ldingiz! (#" + record.deaths + ")\n" +
                         "§e" + banMinutes + " daqiqadan keyin qayta kira olasiz."
                 ));
