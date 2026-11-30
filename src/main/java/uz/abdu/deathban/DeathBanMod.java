@@ -5,11 +5,10 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.GameType;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.Mod;
@@ -46,11 +45,14 @@ public class DeathBanMod {
         long banMinutes = BASE_BAN_MINUTES * record.deaths;
 
         // Disconnect after death processing completes so items drop and death message broadcasts normally,
-        // then move the player to initial world spawn so they do not revive in lava or the void.
+        // then perform a normal vanilla respawn (bed / respawn anchor / world spawn) before disconnecting.
         server.execute(() -> {
-            resetToWorldSpawn(server, player);
+            ServerPlayer target = player;
             if (!player.hasDisconnected()) {
-                player.connection.disconnect(Component.literal(
+                target = server.getPlayerList().respawn(player, false, Entity.RemovalReason.CHANGED_DIMENSION);
+            }
+            if (!target.hasDisconnected()) {
+                target.connection.disconnect(Component.literal(
                         "§cSiz o'ldingiz! (#" + record.deaths + ")\n" +
                         "§e" + banMinutes + " daqiqadan keyin qayta kira olasiz."
                 ));
@@ -86,19 +88,7 @@ public class DeathBanMod {
             if (player.gameMode.getGameModeForPlayer() == GameType.SPECTATOR) {
                 player.setGameMode(GameType.SURVIVAL);
             }
-            resetToWorldSpawn(server, player);
         }
-    }
-
-    private static void resetToWorldSpawn(MinecraftServer server, ServerPlayer player) {
-        ServerLevel overworld = server.overworld();
-        BlockPos spawn = overworld.getSharedSpawnPos();
-        player.setHealth(player.getMaxHealth());
-        player.getFoodData().setFoodLevel(20);
-        player.clearFire();
-        player.fallDistance = 0.0F;
-        player.removeAllEffects();
-        player.teleportTo(overworld, spawn.getX() + 0.5, spawn.getY() + 1.0, spawn.getZ() + 0.5, 0.0F, 0.0F);
     }
 
     @SubscribeEvent
